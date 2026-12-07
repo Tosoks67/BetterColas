@@ -13,23 +13,28 @@
         <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
         <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
         <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
-        <Configurations>Release;Debug</Configurations>
+        <Configurations>NoEmbedding;Release;Debug</Configurations>
         <Platforms>AnyCPU</Platforms>
         <WarningLevel>4</WarningLevel>
         <DebugSymbols>true</DebugSymbols>
         <DebugType>embedded</DebugType>
+        <DefineConstants>TRACE;HAVE_NULLABLE_ATTRIBUTES</DefineConstants>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
+    <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
         <Optimize>false</Optimize>
-        <DefineConstants>DEBUG;TRACE;HAVE_NULLABLE_ATTRIBUTES</DefineConstants>
+        <DefineConstants>$(DefineConstants);DEBUG</DefineConstants>
         <OutputPath>bin\Debug\</OutputPath>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <Optimize>true</Optimize>
-        <DefineConstants>TRACE;HAVE_NULLABLE_ATTRIBUTES</DefineConstants>
         <OutputPath>bin\Release\</OutputPath>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(Configuration)' == 'NoEmbedding'">
+        <Optimize>true</Optimize>
+        <OutputPath>bin\NoEmbedding\</OutputPath>
     </PropertyGroup>
 
     <ItemGroup>
@@ -69,7 +74,7 @@
     </ItemGroup>
 
     <!-- embedding dependencies -->
-    <Target Name="EmbedSelectedDependencies" AfterTargets="ResolveReferences">
+    <Target Name="EmbedSelectedDependencies" AfterTargets="ResolveReferences" Condition="'$(Configuration)' != 'NoEmbedding'">
         <ItemGroup>
             <EmbeddedResource Include="@(ReferenceCopyLocalPaths)"
                               Condition="'%(Extension)' == '.dll' and

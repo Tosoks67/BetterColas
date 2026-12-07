@@ -1,9 +1,9 @@
 using CustomPlayerEffects;
+using HarmonyLib;
 using JetBrains.Annotations;
 using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Handlers;
 using LabApi.Features;
-using LabApi.Features.Console;
 using LabApi.Loader.Features.Plugins;
 using LabApi.Loader.Features.Plugins.Enums;
 using PlayerStatsSystem;
@@ -11,8 +11,10 @@ using PlayerStatsSystem;
 namespace BetterColas;
 
 [UsedImplicitly]
-public class MainPlugin : Plugin
+public class MainPlugin : Plugin<Config>
 {
+    private Harmony? _harmony;
+
     [UsedImplicitly] public static MainPlugin Instance { get; private set; } = null!;
 
     // this is here only so that other plugins (e.g. Wylom)
@@ -20,17 +22,20 @@ public class MainPlugin : Plugin
     [UsedImplicitly] public bool PatchesEnabled { get; set; } = true;
 
     public override string Name => nameof(BetterColas);
-    public override string Description => "extra SCP-207 speed and 0.5x damage";
+    public override string Description => "extra (anti) SCP-207 configuration";
     public override string Author => "Tosoks67";
     public override Version Version => new(1, 0, 0);
     public override Version RequiredApiVersion => LabApiProperties.CurrentVersion;
 
     // highest as to prevent plugins bundling this plugin from enabling before this
-    public override LoadPriority Priority => LoadPriority.High;
+    public override LoadPriority Priority => LoadPriority.Highest;
 
     public override void Enable()
     {
         Instance = this;
+
+        _harmony = new Harmony("Tosoks67.BetterColas");
+        _harmony.PatchAll();
 
         PlayerEvents.Hurting += OnHurting;
         PlayerEvents.UpdatedEffect += OnUpdatedEffect;
@@ -40,26 +45,61 @@ public class MainPlugin : Plugin
     {
         Instance = null!;
 
+        _harmony?.UnpatchAll(_harmony.Id);
+        _harmony = null;
+
         PlayerEvents.Hurting -= OnHurting;
         PlayerEvents.UpdatedEffect -= OnUpdatedEffect;
     }
 
     private void OnUpdatedEffect(PlayerEffectUpdatedEventArgs ev)
     {
-        if (!PatchesEnabled || ev.Effect is not Scp207)
+        if (!PatchesEnabled)
             return;
 
         var intensity = ev.Intensity;
 
-        if (intensity is 0)
+        switch (ev.Effect)
         {
-            ev.Player.DisableEffect<MovementBoost>();
-            return;
-        }
+            case Scp207:
+            {
+                if (intensity is 0)
+                {
+                    ev.Player.DisableEffect<MovementBoost>();
+                    ev.Player.DisableEffect<Slowness>();
+                    return;
+                }
 
-        ev.Player.EnableEffect<MovementBoost>(
-            (byte)Math.Min(intensity * 10, byte.MaxValue)
-        );
+                if (Config.Scp207MovementBoost >= 0)
+                    ev.Player.EnableEffect<MovementBoost>(
+                        (byte)Math.Min(intensity * Config.Scp207MovementBoost, byte.MaxValue)
+                    );
+                else
+                    ev.Player.EnableEffect<Slowness>(
+                        (byte)Math.Min(intensity * -Config.Scp207MovementBoost, byte.MaxValue)
+                    );
+                return;
+            }
+            case AntiScp207:
+            {
+                if (intensity is 0)
+                {
+                    ev.Player.DisableEffect<Slowness>();
+                    ev.Player.DisableEffect<MovementBoost>();
+                    return;
+                }
+
+                if (Config.Anti207Slowness >= 0)
+                    ev.Player.EnableEffect<Slowness>(
+                        (byte)Math.Min(intensity * Config.Anti207Slowness, byte.MaxValue)
+                    );
+                else
+                    ev.Player.EnableEffect<MovementBoost>(
+                        (byte)Math.Min(intensity * -Config.Anti207Slowness, byte.MaxValue)
+                    );
+                return;
+            }
+        }
     }
 
     private void OnHurting(PlayerHurtingEventArgs ev)
@@ -69,6 +109,8 @@ public class MainPlugin : Plugin
             || universal.TranslationId != DeathTranslations.Scp207.Id)
             return;
 
-        universal.Damage /= 2;
+        var multiplier = Config.Scp207DamageMultiplier;
+
+        universal.Damage *= multiplier;
     }
 }
